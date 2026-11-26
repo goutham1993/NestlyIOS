@@ -175,8 +175,8 @@ final class ReminderLogicTests: XCTestCase {
         XCTAssertTrue(ReminderLogic.resetsFeedSchedule(bottle))
         XCTAssertTrue(ReminderLogic.resetsFeedSchedule(breast))
         XCTAssertFalse(ReminderLogic.resetsFeedSchedule(keeps))
-        XCTAssertTrue(ReminderLogic.resetsFeedSchedule(replaces))
-        XCTAssertTrue(ReminderLogic.resetsFeedSchedule(legacy))
+        XCTAssertFalse(ReminderLogic.resetsFeedSchedule(replaces))
+        XCTAssertFalse(ReminderLogic.resetsFeedSchedule(legacy))
     }
 
     func testSolidsDraftDefaultsToKeepingMilkScheduleAndRoundTrips() {

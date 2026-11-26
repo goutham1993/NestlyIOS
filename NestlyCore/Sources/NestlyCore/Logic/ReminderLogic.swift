@@ -26,11 +26,11 @@ public enum ReminderLogic {
     }
 
     /// Whether this activity anchors the milk / FEED reminder clock.
-    /// Bottle and breastfeed always do; solids only when marked as a milk replacement.
+    /// Only bottle and breastfeed do. Solids, including a meal marked as a milk
+    /// replacement, stay on the log and leave the next-feed time where it is.
     public static func resetsFeedSchedule(_ activity: ActivityEntity) -> Bool {
         switch activity.type {
         case .BOTTLE_FEED, .BREASTFEED: return true
-        case .SOLIDS: return activity.solids?.resetsFeedSchedule ?? true
         default: return false
         }
     }

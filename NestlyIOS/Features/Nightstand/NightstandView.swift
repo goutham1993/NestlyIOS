@@ -118,7 +118,7 @@ struct NightstandView: View {
             }
         }
         VStack(spacing: Space.s) {
-            if let last = s.lastFeed {
+            if let last = s.scheduleFeed ?? s.lastFeed {
                 let detail = last.detailText(app.prefs.units).map { " · \($0)" } ?? ""
                 Text("Last feed \(Format.time(last.startTime)) · \(last.label)\(detail)")
             }

@@ -397,7 +397,7 @@ struct SolidsFields: View {
                     title: "Replaces milk feed",
                     icon: .bottle,
                     selected: c.draft.solidsResetsFeedSchedule,
-                    subtitle: "Restarts the next-feed timer",
+                    subtitle: "Next milk time stays on the current clock",
                     tint: CardKind.FEED.color
                 ) {
                     withAnimation(.snappy) { c.draft.solidsResetsFeedSchedule = true }

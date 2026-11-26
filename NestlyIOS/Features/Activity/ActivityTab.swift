@@ -454,7 +454,8 @@ private struct AtAGlance: View {
         let latest = data.latest[card]
         switch card {
         case .FEED:
-            guard let latest else { return .empty("Track a feeding") }
+            let shown = data.scheduleFeed ?? latest
+            guard let shown else { return .empty("Track a feeding") }
             var footnote: String?
             var footnoteTint: Color = .secondary
             let next = ReminderLogic.nextFeedState(data.scheduleFeed?.startTime, data.feedInterval, now: now)
@@ -463,7 +464,7 @@ private struct AtAGlance: View {
                 if case .overdue = next { footnoteTint = Palette.warning }
                 if case .dueNow = next { footnoteTint = Palette.warning }
             }
-            return .value(Format.ago(latest.startTime, now: now), detail: feedValue(latest), footnote: footnote, footnoteTint: footnoteTint)
+            return .value(Format.ago(shown.startTime, now: now), detail: feedValue(shown), footnote: footnote, footnoteTint: footnoteTint)
         case .PUMP:
             guard let latest else { return .empty("Track a pumping session") }
             if latest.endTime == nil, (latest.pump?.durationSec ?? 0) == 0 {

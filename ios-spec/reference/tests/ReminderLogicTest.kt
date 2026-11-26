@@ -88,6 +88,6 @@ class ReminderLogicTest {
             ActivityEntity(id = "b", familyId = "f", profileId = "p", type = ActivityType.BOTTLE_FEED, startTime = 1L, timeZone = "UTC", createdAt = 1L, updatedAt = 1L),
         ))
         assertFalse(ReminderLogic.resetsFeedSchedule(solids(false)))
-        assertTrue(ReminderLogic.resetsFeedSchedule(solids(true)))
+        assertFalse(ReminderLogic.resetsFeedSchedule(solids(true)))
     }
 }

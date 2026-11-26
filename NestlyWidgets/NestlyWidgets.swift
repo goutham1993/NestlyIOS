@@ -118,7 +118,7 @@ struct QuickLogView: View {
         VStack(alignment: .leading, spacing: 2) {
             if case let .ready(s) = entry.result {
                 Text(s.childName).font(.rounded(.headline)).lineLimit(1)
-                if let last = s.lastFeed {
+                if let last = s.scheduleFeed ?? s.lastFeed {
                     Text("Last feed \(Format.ago(last.startTime, now: entry.date.epochMs))").font(.caption).foregroundStyle(.secondary)
                 }
             } else {
@@ -212,7 +212,7 @@ struct NextFeedView: View {
             .font(.caption2.weight(.semibold))
             .widgetAccentable()
             stateLine(s, font: .rounded(.headline), tinted: false)
-            if let last = s.lastFeed {
+            if let last = s.scheduleFeed ?? s.lastFeed {
                 Text("Last \(Format.time(last.startTime))").font(.caption2).foregroundStyle(.secondary)
             }
         }

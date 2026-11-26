@@ -120,7 +120,7 @@ Unique: `(family_id, name)`, `(family_id, user_id)`.
 | `milestone_title, milestone_key` | text (key like `m6_3`, see milestones.json) |
 | `solids_meal_type` | `BREAKFAST, LUNCH, DINNER, SNACK` |
 | `solids_foods` | `text[]` |
-| `solids_resets_feed_schedule` | bool (default true). When false, SOLIDS does not move next-feed / FEED reminders. |
+| `solids_resets_feed_schedule` | bool (default true). Records whether the solids meal stood in for milk. It does not move next-feed / FEED reminders. |
 | `routine_name` | text |
 | `baby_first_title` | text |
 | `medical_temperature_c` | numeric |
@@ -382,7 +382,7 @@ Rendered in `card_order`, only if visible (§11.6). Each card (except Health) ha
 - **Feed** — Add opens a picker of enabled kinds among Breastfeed, Bottle, Solids, Combo, **always plus Vitamin D**. Rows:
   - "Last feeding": time-ago + value (oz 1 decimal / mL integer, or breastfeed duration). Feed types = BOTTLE_FEED, BREASTFEED, SOLIDS.
   - If a breast timer is running: in-progress "Breastfeeding" row with elapsed.
-  - "Next feeding": `Format.nextFeeding` (§13) using the latest **schedule-resetting** feed + interval (bottle, breastfeed, or solids with `solids_resets_feed_schedule = true`). Solids that keep the milk schedule do not move this.
+  - "Next feeding": `Format.nextFeeding` (§13) using the latest bottle or breastfeed + interval. Solids, including a meal marked as a milk replacement, do not move this. "Last feeding" uses that same milk feed when one exists.
   - Today list **expanded by default**.
 - **Pump** — "Last session" + amount; in-progress row when the pump timer runs.
 - **Diaper** — "Last change" + type label. Footer reads "View History".
@@ -458,7 +458,7 @@ Port `reference/EntryModel.kt`, `reference/EntryBuilder.kt`, `reference/EntryCon
 - **PUMP** rows: `profile_id = null`.
 - **Breastfeed**: `end = start + left + right`. Begin/end side default to whichever side is non-zero (LEFT if both). `breast_is_manual_entry` preserved from existing row (false for new).
 - **Bottle**: `bottle_total_ml = amount`; `bottle_breast_milk_ml` only for BREAST_MILK; `bottle_formula_ml` + `bottle_formula_name` only for FORMULA.
-- **Solids**: `solids_meal_type`, `solids_foods`, `solids_resets_feed_schedule` from draft (new drafts default `false` / keep milk schedule; missing DB value treated as `true` for back-compat).
+- **Solids**: `solids_meal_type`, `solids_foods`, `solids_resets_feed_schedule` from draft (new drafts default `false`). The flag is stored only. Bottle and breastfeed are the only next-feed anchors.
 - **Pump**: `end = start + seconds` when seconds > 0, else `end = null` (in progress); `pump_duration_sec = seconds`; left/right only in LEFT_RIGHT mode; total = left+right in LEFT_RIGHT mode, else entered total.
 - **Diaper**: type = MIXED if wet&dirty, else DIRTY / WET / DRY. Color & texture only if dirty. `diaper_has_rash`.
 - **Sleep**: `end_time` from draft.
@@ -715,7 +715,7 @@ Port `reference/ReminderLogic.kt`, `AppointmentReminderLogic.kt`, `DailyDose.kt`
 
 ### 20.1 Interval reminders
 - Kind → activity types: FEED = BOTTLE_FEED, BREASTFEED, SOLIDS; PUMP = PUMP; DIAPER = DIAPER; SLEEP = SLEEP.
-- FEED clock anchor = latest among bottle/breastfeed and solids with `solids_resets_feed_schedule = true` (`ReminderLogic.resetsFeedSchedule` / `latestFeedForSchedule`). Solids that keep the milk schedule are ignored for FEED notifications and next-feeding.
+- FEED clock anchor = latest bottle or breastfeed (`ReminderLogic.resetsFeedSchedule` / `latestFeedForSchedule`). Solids never move FEED notifications or next-feeding, including when `solids_resets_feed_schedule` is true.
 - `nextFireMs = lastStart + interval`; if already past → `now + 1 min`.
 - If nothing logged of that kind → no notification.
 - Notification: title "{Kind} reminder" (Feed/Pump/Diaper/Sleep), body "Time to log the next {kind}." (lowercase kind). Identifier `reminder-{reminderId}` (replace on reschedule). Fires once; next schedule happens on the next reschedule.

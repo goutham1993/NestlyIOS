@@ -55,17 +55,17 @@ public struct ActivityRepository: Sendable {
         try await latestOf(familyId: familyId, profileId: type == .PUMP ? nil : profileId, [type])
     }
 
-    /// Latest feed that should move the milk / FEED reminder clock (bottle, breastfeed, or
-    /// solids marked as a milk replacement). Skips solids that keep the milk schedule.
+    /// Latest bottle or breastfeed for this child. Solids never move this clock,
+    /// including a meal marked as a milk replacement.
     public func latestFeedForSchedule(familyId: String, profileId: String) async throws -> ActivityEntity? {
-        let types = ReminderLogic.typesFor(.FEED).map(\.rawValue)
+        let types = [ActivityType.BOTTLE_FEED, ActivityType.BREASTFEED].map(\.rawValue)
         let dtos: [ActivityDto] = try await base(familyId)
             .eq("profile_id", value: profileId)
             .in("type", values: types)
             .order("start_time", ascending: false)
-            .limit(30)
+            .limit(1)
             .execute().value
-        return try dtos.lazy.map { try $0.toEntity() }.first { ReminderLogic.resetsFeedSchedule($0) }
+        return try dtos.first?.toEntity()
     }
 
     public func get(_ id: String) async throws -> ActivityEntity? {
