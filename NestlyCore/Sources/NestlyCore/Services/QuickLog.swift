@@ -131,6 +131,60 @@ public extension QuickVitaminDResult {
     }
 }
 
+public enum QuickPumpResult: Equatable, Sendable {
+    case saved(atMs: EpochMs)
+    case notSignedIn
+    case sessionNotReady
+    case noChild
+    case failed
+    case alreadySaving
+
+    public func message(zone: TimeZone = .current) -> String {
+        switch self {
+        case let .saved(atMs): "Pump started at \(Format.time(atMs, zone: zone)). Open Nestly later to add the amount."
+        case .notSignedIn: "Couldn't log pump. Open Nestly and sign in first."
+        case .sessionNotReady: "Couldn't log pump yet — sign-in is still loading. Check your connection and tap again."
+        case .noChild: "Couldn't log pump. Open Nestly and select a child first."
+        case .failed: "Couldn't log pump. Check your connection and try again."
+        case .alreadySaving: "Saving pump…"
+        }
+    }
+
+    /// Short form for the widget ("Pump at 6:14pm · add amount later").
+    public func widgetMessage(zone: TimeZone = .current) -> String {
+        if case let .saved(atMs) = self { return "Pump at \(Format.time(atMs, zone: zone)) · add amount later" }
+        return message(zone: zone)
+    }
+}
+
+/// One-tap pump from the widget: saves an open session at tap time; amount and duration are added later.
+public enum QuickPumpLog {
+    public static func run(repos: Repositories = .shared, at now: EpochMs = nowMs(), sessionWait: Double = 30) async -> QuickPumpResult {
+        guard await QuickLogGate.shared.enter("pump") else { return .alreadySaving }
+        defer { Task { await QuickLogGate.shared.leave("pump") } }
+
+        switch sessionWaitOutcome(await repos.backend.probeSession(timeout: sessionWait)) {
+        case .SIGNED_OUT: return .notSignedIn
+        case .NOT_READY: return .sessionNotReady
+        case .SIGNED_IN: break
+        }
+        do {
+            guard let profile = try await repos.family.selectedProfile() else { return .noChild }
+            let draft = EntryDraft(startTime: now, startTimeSet: true)
+            let ctx = EntryContext(
+                familyId: profile.familyId, profileId: profile.id,
+                caregiverId: try await repos.family.currentCaregiverId(familyId: profile.familyId),
+                timeZone: TimeZone.current.identifier, now: now, newId: newUUID
+            )
+            try await repos.activities.saveAll(EntryBuilder.build(.PUMP, draft, ctx))
+            WidgetRefresher.reloadAll()
+            return .saved(atMs: now)
+        } catch {
+            return .failed
+        }
+    }
+}
+
 /// Everything the "Next feed" widget and the nightstand show.
 public struct FeedSnapshot: Sendable, Equatable {
     public var childName: String

@@ -78,7 +78,7 @@ struct QuickLogWidget: Widget {
                 .containerBackground(for: .widget) { Color(.systemBackground) }
         }
         .configurationDisplayName("Nestly Quick Log")
-        .description("Log a bottle in one tap, or jump to a diaper, sleep or pump entry.")
+        .description("Log a bottle or pump in one tap, or jump to a diaper or sleep entry.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -90,7 +90,6 @@ struct QuickLogView: View {
     private static let links: [(title: String, icon: NestlyIcon, tint: Color, kind: String)] = [
         ("Diaper", .diaper, Palette.diaper, "DIAPER"),
         ("Sleep", .sleep, Palette.sleep, "SLEEP"),
-        ("Pump", .pump, Palette.pump, "PUMP"),
     ]
 
     var body: some View {
@@ -104,11 +103,13 @@ struct QuickLogView: View {
                 HStack(spacing: 8) {
                     bottleButton(compact: false)
                     ForEach(Self.links, id: \.kind) { link($0.title, $0.icon, $0.tint, $0.kind, compact: false) }
+                    pumpButton(compact: false)
                 }
             } else {
                 bottleButton(compact: true)
                 HStack(spacing: 6) {
                     ForEach(Self.links, id: \.kind) { link($0.title, $0.icon, $0.tint, $0.kind, compact: true) }
+                    pumpButton(compact: true)
                 }
             }
         }
@@ -150,18 +151,30 @@ struct QuickLogView: View {
 
     private func link(_ title: String, _ icon: NestlyIcon, _ tint: Color, _ kind: String, compact: Bool) -> some View {
         Link(destination: URL(string: "nestly://entry/\(kind)")!) {
-            Group {
-                if compact {
-                    icon.image.resizable().scaledToFit().frame(width: 16, height: 16)
-                        .frame(maxWidth: .infinity, minHeight: 30)
-                } else {
-                    tileLabel(title, icon)
-                }
-            }
-            .foregroundStyle(tint)
-            .background(tint.opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            tintedTile(title, icon, tint, compact: compact)
         }
         .accessibilityLabel(title)
+    }
+
+    private func pumpButton(compact: Bool) -> some View {
+        Button(intent: LogPumpIntent()) {
+            tintedTile("Pump", .pump, Palette.pump, compact: compact)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Log pump now")
+    }
+
+    private func tintedTile(_ title: String, _ icon: NestlyIcon, _ tint: Color, compact: Bool) -> some View {
+        Group {
+            if compact {
+                icon.image.resizable().scaledToFit().frame(width: 16, height: 16)
+                    .frame(maxWidth: .infinity, minHeight: 30)
+            } else {
+                tileLabel(title, icon)
+            }
+        }
+        .foregroundStyle(tint)
+        .background(tint.opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private func tileLabel(_ title: String, _ icon: NestlyIcon) -> some View {
