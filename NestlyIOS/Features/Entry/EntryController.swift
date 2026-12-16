@@ -22,6 +22,8 @@ final class EntryController {
     var error: String?
     /// Set after saving a new bottle/combo with a manually typed amount → ask about the default.
     var defaultPrompt: Double?
+    /// Shown when the user picks a start time/date in the future.
+    var showFutureTimeAlert = false
     private(set) var timers: [TimerKey: TimerState] = [:]
     @ObservationIgnored var amountTypedManually = false
 
@@ -284,9 +286,23 @@ final class EntryController {
         }
     }
 
-    func setStart(_ ms: EpochMs) {
+    func setStart(_ ms: EpochMs, dateOnly: Bool = false) {
+        if isFutureStart(ms, dateOnly: dateOnly) {
+            showFutureTimeAlert = true
+            return
+        }
+        showFutureTimeAlert = false
         draft.startTime = ms
         draft.startTimeSet = true
         if let end = draft.endTime, end < ms { draft.endTime = nil }
+    }
+
+    /// True when [ms] is after "now" (or after today for date-only rows).
+    func isFutureStart(_ ms: EpochMs, dateOnly: Bool) -> Bool {
+        if dateOnly {
+            let cal = Calendar.current
+            return cal.startOfDay(for: Date(epochMs: ms)) > cal.startOfDay(for: Date())
+        }
+        return ms > nowMs()
     }
 }

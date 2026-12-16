@@ -107,6 +107,34 @@ struct EntrySheet: View {
         } message: {
             Text(defaultPromptMessage)
         }
+        // Custom overlay (not `.alert`) so it still appears after the compact DatePicker
+        // popover — system alerts often fail to present while that popover is up.
+        .overlay {
+            if c.showFutureTimeAlert {
+                ZStack {
+                    Color.black.opacity(0.35)
+                        .ignoresSafeArea()
+                        .onTapGesture { c.showFutureTimeAlert = false }
+                    VStack(spacing: Space.m) {
+                        Text("Future time not allowed")
+                            .font(.rounded(.headline))
+                        Text("You cannot enter a time in the future.")
+                            .font(.rounded(.subheadline))
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                        Button("OK") { c.showFutureTimeAlert = false }
+                            .font(.rounded(.body, weight: .semibold))
+                            .buttonStyle(.borderedProminent)
+                            .tint(c.kind.color)
+                    }
+                    .padding(Space.l)
+                    .frame(maxWidth: 280)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Radius.l, style: .continuous))
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(.snappy, value: c.showFutureTimeAlert)
     }
 
     /// Restarts the name lookup when the entry or the family caregiver list changes.
@@ -231,6 +259,12 @@ struct StartRow: View {
     var title = "Start Time"
     var dateOnly = false
     var shownMs: EpochMs?
+    /// Local selection so we can detect future picks and snap the compact picker back.
+    @State private var selection: Date?
+    /// Bumped when a future pick is rejected so the compact picker reloads the kept value.
+    @State private var pickerReset = 0
+
+    private var displayed: Date { Date(epochMs: shownMs ?? c.draft.startTime) }
 
     var body: some View {
         if !c.draft.startTimeSet, shownMs == nil {
@@ -242,10 +276,22 @@ struct StartRow: View {
         } else {
             DatePicker(
                 title,
-                selection: Binding(get: { Date(epochMs: shownMs ?? c.draft.startTime) }, set: { c.setStart($0.epochMs) }),
-                in: ...Date().addingTimeInterval(dateOnly ? 0 : 3600),
+                selection: Binding(
+                    get: { selection ?? displayed },
+                    set: { newValue in
+                        selection = newValue
+                        c.setStart(newValue.epochMs, dateOnly: dateOnly)
+                        if c.showFutureTimeAlert {
+                            selection = displayed
+                            pickerReset += 1
+                        }
+                    }
+                ),
                 displayedComponents: dateOnly ? [.date] : [.date, .hourAndMinute]
             )
+            .id(pickerReset)
+            .onAppear { selection = displayed }
+            .onChange(of: c.draft.startTime) { _, _ in selection = displayed }
         }
     }
 }
