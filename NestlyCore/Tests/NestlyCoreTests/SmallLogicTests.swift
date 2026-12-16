@@ -177,6 +177,15 @@ final class AppointmentReminderLogicTests: XCTestCase {
         XCTAssertNotEqual(javaHashCode("abc"), AppointmentReminderLogic.requestCode("abc"))
         XCTAssertEqual(javaHashCode("abc"), 96354)
     }
+
+    func testShouldArmOncePerReminderConfig() {
+        let sig = AppointmentReminderLogic.reminderSignature(startsAt: startsAt, lead: .ONE_DAY)
+        XCTAssertTrue(AppointmentReminderLogic.shouldArm(signature: sig, lastSignature: nil, lastFireMs: nil, now: now))
+        XCTAssertTrue(AppointmentReminderLogic.shouldArm(signature: sig, lastSignature: sig, lastFireMs: now + 60_000, now: now))
+        XCTAssertFalse(AppointmentReminderLogic.shouldArm(signature: sig, lastSignature: sig, lastFireMs: now - 1, now: now))
+        let edited = AppointmentReminderLogic.reminderSignature(startsAt: startsAt + 60_000, lead: .ONE_DAY)
+        XCTAssertTrue(AppointmentReminderLogic.shouldArm(signature: edited, lastSignature: sig, lastFireMs: now - 1, now: now))
+    }
 }
 
 final class DailyDoseTests: XCTestCase {

@@ -69,12 +69,18 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .sound, .list]
+        if let appointmentId = notification.request.content.userInfo[NotificationScheduler.appointmentIdKey] as? String {
+            NotificationScheduler.markAppointmentReminderHandled(appointmentId)
+        }
+        return [.banner, .sound, .list]
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
         let appointmentId = info[NotificationScheduler.appointmentIdKey] as? String
+        if let appointmentId {
+            NotificationScheduler.markAppointmentReminderHandled(appointmentId)
+        }
         await MainActor.run {
             if let appointmentId { AppModel.shared.openAppointment(appointmentId) } else { AppModel.shared.tab = .activity }
         }

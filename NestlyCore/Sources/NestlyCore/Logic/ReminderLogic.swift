@@ -84,6 +84,26 @@ public enum AppointmentReminderLogic {
         return ideal > now ? ideal : min(now + 60_000, startsAt)
     }
 
+    /// Stable key for one-shot tracking: same start + lead = same reminder.
+    public static func reminderSignature(startsAt: EpochMs, lead: AppointmentReminderLead) -> String {
+        let leadKey = lead.leadMinutes.map(String.init) ?? "none"
+        return "\(startsAt)|\(leadKey)"
+    }
+
+    /// False once this reminder config was already scheduled for a time that has passed, so
+    /// foreground / background `rescheduleAll` does not keep catch-up-nagging.
+    public static func shouldArm(
+        signature: String,
+        lastSignature: String?,
+        lastFireMs: EpochMs?,
+        now: EpochMs
+    ) -> Bool {
+        if let lastSignature, let lastFireMs, lastSignature == signature, lastFireMs <= now {
+            return false
+        }
+        return true
+    }
+
     public static func requestCode(_ appointmentId: String) -> Int32 { javaHashCode("appointment:" + appointmentId) }
 }
 

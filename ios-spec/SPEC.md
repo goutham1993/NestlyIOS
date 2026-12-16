@@ -725,6 +725,7 @@ Port `reference/ReminderLogic.kt`, `AppointmentReminderLogic.kt`, `DailyDose.kt`
 - `fireAt`: nil if no lead or appointment in the past; else `start − lead`; if that's past → `min(now + 1 min, start)`.
 - Title = appointment title; body = "EEE, MMM d 'at' h:mma" (am/pm lowercased) + " · doctor" + " · location" (omit blanks). Identifier `appointment-{id}`; `userInfo["appointment_id"]` → deep link on tap.
 - Don't schedule if the appointment started > 5 min ago.
+- One-shot per reminder config (`startsAt` + lead): after that fire time has passed (or the user sees/taps the notification), do **not** re-arm a catch-up on the next `rescheduleAll`. Changing `startsAt` or lead schedules a fresh reminder; delete clears tracking.
 
 ### 20.3 `rescheduleAll()`
 Waits up to 30 s for an authenticated session, then: remove all pending `reminder-*`/`appointment-*` requests; for each **enabled** reminder owned by me (all my profiles): compute fire time from the latest matching activity; for each upcoming appointment with a lead (all families): schedule. Runs:

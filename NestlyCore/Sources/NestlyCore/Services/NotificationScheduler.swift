@@ -11,7 +11,11 @@ public enum NotificationScheduler {
     public static let appointmentPrefix = "appointment-"
     public static let appointmentIdKey = "appointment_id"
 
+    private static let appointmentLastSigKey = "appointment_reminder_last_sig"
+    private static let appointmentLastFireKey = "appointment_reminder_last_fire"
+
     private static var center: UNUserNotificationCenter { .current() }
+    private static var defaults: UserDefaults { AppConfig.sharedDefaults }
 
     /// Asks once; returns whether alerts are allowed.
     public static func requestAuthorization() async -> Bool {
@@ -55,9 +59,21 @@ public enum NotificationScheduler {
     }
 
     public static func schedule(_ appointment: AppointmentEntity, now: EpochMs = nowMs()) async {
-        cancel(appointmentId: appointment.id)
+        cancelPending(appointmentId: appointment.id)
         guard appointment.startsAt > now - 5 * 60_000,
-              let fire = AppointmentReminderLogic.fireAtMs(appointment.startsAt, appointment.reminderLead, now: now) else { return }
+              let fire = AppointmentReminderLogic.fireAtMs(appointment.startsAt, appointment.reminderLead, now: now) else {
+            clearTracking(appointmentId: appointment.id)
+            return
+        }
+        let sig = AppointmentReminderLogic.reminderSignature(startsAt: appointment.startsAt, lead: appointment.reminderLead)
+        // One-shot: once this reminder config has already been scheduled for a time that passed,
+        // don't catch-up again on every foreground / background reschedule.
+        guard AppointmentReminderLogic.shouldArm(
+            signature: sig,
+            lastSignature: lastSignature(appointmentId: appointment.id),
+            lastFireMs: lastFireMs(appointmentId: appointment.id),
+            now: now
+        ) else { return }
         await add(
             id: appointmentPrefix + appointment.id,
             title: appointment.title,
@@ -65,6 +81,16 @@ public enum NotificationScheduler {
             fireMs: fire, now: now,
             userInfo: [appointmentIdKey: appointment.id]
         )
+        rememberScheduled(appointmentId: appointment.id, signature: sig, fireMs: fire)
+    }
+
+    /// Call when the user sees or taps an appointment reminder so it won't re-arm as a catch-up.
+    public static func markAppointmentReminderHandled(_ appointmentId: String) {
+        if let sig = lastSignature(appointmentId: appointmentId) {
+            rememberScheduled(appointmentId: appointmentId, signature: sig, fireMs: nowMs())
+        }
+        center.removeDeliveredNotifications(withIdentifiers: [appointmentPrefix + appointmentId])
+        cancelPending(appointmentId: appointmentId)
     }
 
     public static func appointmentBody(_ a: AppointmentEntity, zone: TimeZone = .current) -> String {
@@ -74,11 +100,54 @@ public enum NotificationScheduler {
     }
 
     public static func cancel(appointmentId: String) {
-        center.removePendingNotificationRequests(withIdentifiers: [appointmentPrefix + appointmentId])
+        cancelPending(appointmentId: appointmentId)
+        center.removeDeliveredNotifications(withIdentifiers: [appointmentPrefix + appointmentId])
+        clearTracking(appointmentId: appointmentId)
     }
 
     public static func cancelAll() {
         center.removeAllPendingNotificationRequests()
+        clearAllTracking()
+    }
+
+    private static func cancelPending(appointmentId: String) {
+        center.removePendingNotificationRequests(withIdentifiers: [appointmentPrefix + appointmentId])
+    }
+
+    private static func lastSignature(appointmentId: String) -> String? {
+        (defaults.dictionary(forKey: appointmentLastSigKey) as? [String: String])?[appointmentId]
+    }
+
+    private static func lastFireMs(appointmentId: String) -> EpochMs? {
+        guard let raw = defaults.dictionary(forKey: appointmentLastFireKey)?[appointmentId] else { return nil }
+        if let s = raw as? String, let n = Int64(s) { return n }
+        if let n = raw as? Int64 { return n }
+        if let n = raw as? Int { return EpochMs(n) }
+        if let n = raw as? Double { return EpochMs(n) }
+        return nil
+    }
+
+    private static func rememberScheduled(appointmentId: String, signature: String, fireMs: EpochMs) {
+        var sigs = defaults.dictionary(forKey: appointmentLastSigKey) as? [String: String] ?? [:]
+        var fires = defaults.dictionary(forKey: appointmentLastFireKey) ?? [:]
+        sigs[appointmentId] = signature
+        fires[appointmentId] = String(fireMs)
+        defaults.set(sigs, forKey: appointmentLastSigKey)
+        defaults.set(fires, forKey: appointmentLastFireKey)
+    }
+
+    private static func clearTracking(appointmentId: String) {
+        var sigs = defaults.dictionary(forKey: appointmentLastSigKey) as? [String: String] ?? [:]
+        var fires = defaults.dictionary(forKey: appointmentLastFireKey) ?? [:]
+        sigs.removeValue(forKey: appointmentId)
+        fires.removeValue(forKey: appointmentId)
+        defaults.set(sigs, forKey: appointmentLastSigKey)
+        defaults.set(fires, forKey: appointmentLastFireKey)
+    }
+
+    private static func clearAllTracking() {
+        defaults.removeObject(forKey: appointmentLastSigKey)
+        defaults.removeObject(forKey: appointmentLastFireKey)
     }
 
     private static func add(id: String, title: String, body: String, fireMs: EpochMs, now: EpochMs, userInfo: [String: String] = [:]) async {
